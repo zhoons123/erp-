@@ -99,7 +99,7 @@ const demo = {
     const { animals, districts, seoul } = summarize(this.base, this.records);
     return Promise.resolve({
       ok: true,
-      meta: { animals, outcomes: OUTCOMES, districtNames: districts.map((d) => d.district) },
+      meta: { animals, protectedAnimals: ['개', '고양이', '기타'], outcomes: OUTCOMES, districtNames: districts.map((d) => d.district) },
       seoul,
       districts,
       records: [...this.records].reverse(),
@@ -115,6 +115,10 @@ const demo = {
       if (!name) return Promise.reject(new Error('동물 이름을 입력해 주세요'));
       if (this.base.some((r) => r[1] === name)) return Promise.reject(new Error('이미 있는 동물이에요: ' + name));
       [...new Set(this.base.map((r) => r[0]))].forEach((d) => this.base.push([d, name, 0, 0, 0, 0]));
+    } else if (b.action === 'deleteAnimal') {
+      if (['개', '고양이', '기타'].includes(b.name)) return Promise.reject(new Error('기본 통계 동물(개·고양이·기타)은 지울 수 없어요'));
+      this.base = this.base.filter((r) => r[1] !== b.name);
+      this.records = this.records.filter((r) => r.animal !== b.name);
     } else if (b.action === 'delete') {
       this.records = this.records.filter((r) => r.id !== b.id);
     }

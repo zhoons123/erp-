@@ -16,6 +16,7 @@ const SHEET_SOURCE = '시트1';
 const SHEET_BASE = '원본';
 const SHEET_LOG = '기록';
 const SHEET_STATUS = '현황';
+const SHEET_TRASH = '삭제된 동물'; // 동물 종류를 지울 때 지운 줄을 옮겨 두는 보관 탭
 
 const RAW_ANIMALS = ['개', '고양이', '기타']; // 시트1 통계표에 있는 동물 (파싱용)
 const OUTCOMES = [
@@ -246,7 +247,12 @@ function getData_() {
   return {
     ok: true,
     updatedAt: new Date().toISOString(),
-    meta: { animals: summary.animals, outcomes: OUTCOMES, districtNames: summary.districts.map(d => d.district) },
+    meta: {
+      animals: summary.animals,
+      protectedAnimals: RAW_ANIMALS, // 시트1 통계에서 온 동물은 지울 수 없음
+      outcomes: OUTCOMES,
+      districtNames: summary.districts.map(d => d.district),
+    },
     seoul: summary.seoul,
     districts: summary.districts,
     records: records,
@@ -295,8 +301,9 @@ function handlePost_(body) {
       applyToBase_([{ rec: old, sign: -1 }]);
       log.deleteRow(row);
     } else {
-      if (body.action !== 'addAnimal') throw new Error('알 수 없는 action: ' + body.action);
-      addAnimal_(body.name);
+      if (body.action === 'addAnimal') addAnimal_(body.name);
+      else if (body.action === 'deleteAnimal') deleteAnimal_(body.name);
+      else throw new Error('알 수 없는 action: ' + body.action);
     }
 
     refreshStatusSheet();
@@ -394,6 +401,49 @@ function addAnimal_(rawName) {
   const add = districts.sort(byKo_).map(d => [d, name].concat(OUTCOMES.map(() => 0)));
   base.getRange(base.getLastRow() + 1, 1, add.length, BASE_HEADER.length).setValues(add);
   sortBase_();
+}
+
+/**
+ * 동물 종류 삭제: 그 동물의 원본 줄과 기록 줄을 지우고 '삭제된 동물' 탭에 옮겨 둔다.
+ * 시트1 통계에서 온 동물(개·고양이·기타)과 마지막 하나 남은 동물은 지울 수 없다.
+ */
+function deleteAnimal_(rawName) {
+  const name = String(rawName || '').trim();
+  if (RAW_ANIMALS.indexOf(name) >= 0) throw new Error('기본 통계 동물(' + RAW_ANIMALS.join('·') + ')은 지울 수 없어요');
+  const ss = SpreadsheetApp.getActive();
+  const base = ss.getSheetByName(SHEET_BASE);
+  const log = ss.getSheetByName(SHEET_LOG);
+  const baseRows = dataRows_(base);
+  const animals = animalsOf_(baseRows);
+  if (animals.indexOf(name) < 0) throw new Error('없는 동물이에요: ' + name);
+  if (animals.length <= 1) throw new Error('동물이 하나는 남아 있어야 해요');
+
+  const isIt = r => String(r[1]).trim() === name;
+  const logRows = dataRows_(log);
+  const isItLog = r => String(r[3]).trim() === name;
+
+  // 1) 보관 탭에 먼저 옮겨 적기 (지우기 전에)
+  const trash = getOrCreate_(ss, SHEET_TRASH);
+  if (trash.getLastRow() === 0) {
+    trash.getRange(1, 1, 1, 4).setValues([['삭제일시', '동물', '어느 탭', '지운 줄 (원래 값 그대로)']]).setFontWeight('bold');
+    trash.setFrozenRows(1);
+  }
+  const now = new Date();
+  const moved = baseRows.filter(isIt).map(r => [now, name, SHEET_BASE, JSON.stringify(r)])
+    .concat(logRows.filter(isItLog).map(r => [now, name, SHEET_LOG, JSON.stringify(r)]));
+  if (moved.length) trash.getRange(trash.getLastRow() + 1, 1, moved.length, 4).setValues(moved);
+
+  // 2) 원본·기록에서 그 줄들만 빼고 다시 쓰기
+  rewriteRows_(base, baseRows, baseRows.filter(r => !isIt(r)));
+  rewriteRows_(log, logRows, logRows.filter(r => !isItLog(r)));
+}
+
+/** 시트의 데이터 줄(2행부터)을 kept 로 바꿔 쓴다 */
+function rewriteRows_(sheet, oldRows, kept) {
+  if (oldRows.length === kept.length) return;
+  const cols = sheet.getLastColumn();
+  sheet.getRange(2, 1, oldRows.length, cols).clearContent();
+  if (kept.length) sheet.getRange(2, 1, kept.length, cols).setValues(kept.map(r => r.slice(0, cols)));
 }
 
 /** 원본 시트 행을 자치구 가나다순으로 정렬 (같은 자치구 안의 동물 순서는 유지) */

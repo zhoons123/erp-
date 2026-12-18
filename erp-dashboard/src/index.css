@@ -82,3 +82,7 @@ button.link.danger { color: #d64545; }
 }
 .form .add-animal { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px dashed #e1e4e8; font-size: 13px; color: #4b5260; flex-wrap: wrap; }
 .form .add-animal input { flex: 1; min-width: 140px; border: 1px solid #d7dbe1; border-radius: 8px; padding: 8px 10px; }
+.form .animal-chips { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: #4b5260; }
+.chip { display: inline-flex; align-items: center; gap: 2px; background: #eef0f3; border-radius: 999px; padding: 3px 10px; font-size: 13px; color: #1f2430; }
+.chip-x { background: none; color: #8a919c; padding: 0 0 0 4px; font-size: 15px; line-height: 1; font-weight: 400; }
+.chip-x:hover { color: #d64545; }

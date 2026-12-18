@@ -133,6 +133,18 @@ export default function App() {
           saving={saving}
           onSubmit={handleSubmit}
           onCancel={() => setEditing(null)}
+          protectedAnimals={data.meta.protectedAnimals || []}
+          onDeleteAnimal={async (name) => {
+            const n = data.seoul.animals[name]?.total || 0;
+            const m = data.records.filter((r) => r.animal === name).length;
+            const ok = confirm(
+              `'${name}' 종류를 삭제할까요?\n\n원본 숫자 ${n.toLocaleString()}마리와 추가 기록 ${m}건이 함께 지워져요.\n` +
+              `(지운 줄은 구글 시트의 '삭제된 동물' 탭에 보관돼요)`,
+            );
+            if (!ok) return;
+            if (editing?.animal === name) setEditing(null);
+            await send({ action: 'deleteAnimal', name }, `'${name}' 종류를 삭제했어요`);
+          }}
           onAddAnimal={(name) => send({ action: 'addAnimal', name }, `'${name}'을(를) 동물 종류에 추가했어요`)}
         />
         <DistrictDetail scope={scope} />

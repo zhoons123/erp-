@@ -4,7 +4,7 @@ import { OUTCOMES } from '../api.js';
 const blank = (district, animal) => ({ district: district || '', animal: animal || '', outcome: OUTCOMES[0].label, qty: 1, memo: '' });
 
 /** 동물 추가 / 기록 수정 폼 */
-export default function RecordForm({ districtNames, animals, defaultDistrict, editing, saving, onSubmit, onCancel, onAddAnimal }) {
+export default function RecordForm({ districtNames, animals, protectedAnimals = [], defaultDistrict, editing, saving, onSubmit, onCancel, onAddAnimal, onDeleteAnimal }) {
   const [form, setForm] = useState(blank(defaultDistrict, animals[0]));
   const [newAnimal, setNewAnimal] = useState('');
 
@@ -20,7 +20,7 @@ export default function RecordForm({ districtNames, animals, defaultDistrict, ed
 
   const animalsKey = animals.join('|');
   useEffect(() => {
-    setForm(editing ? { ...editing } : (f) => ({ ...blank(defaultDistrict, animals[0]), animal: f.animal || animals[0], outcome: f.outcome }));
+    setForm(editing ? { ...editing } : (f) => ({ ...blank(defaultDistrict, animals[0]), animal: animals.includes(f.animal) ? f.animal : animals[0], outcome: f.outcome }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing, defaultDistrict, animalsKey]);
 
@@ -65,6 +65,18 @@ export default function RecordForm({ districtNames, animals, defaultDistrict, ed
             onChange={(e) => setNewAnimal(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addAnimal(); } }} />
           <button type="button" className="ghost" disabled={!newAnimal.trim() || saving} onClick={addAnimal}>동물 종류 추가</button>
+        </div>
+        <div className="wide animal-chips">
+          <span>등록된 동물</span>
+          {animals.map((a) => (
+            <span key={a} className="chip">
+              {a}
+              {!protectedAnimals.includes(a) && (
+                <button type="button" className="chip-x" title={`${a} 종류 삭제`} aria-label={`${a} 종류 삭제`}
+                  disabled={saving} onClick={() => onDeleteAnimal(a)}>×</button>
+              )}
+            </span>
+          ))}
         </div>
         <div className="actions">
           {editing && <button type="button" className="ghost" onClick={onCancel}>취소</button>}
