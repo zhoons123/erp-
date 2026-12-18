@@ -133,6 +133,7 @@ export default function App() {
           saving={saving}
           onSubmit={handleSubmit}
           onCancel={() => setEditing(null)}
+          onAddAnimal={(name) => send({ action: 'addAnimal', name }, `'${name}'을(를) 동물 종류에 추가했어요`)}
         />
         <DistrictDetail scope={scope} />
       </div>

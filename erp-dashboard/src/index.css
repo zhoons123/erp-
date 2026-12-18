@@ -80,3 +80,5 @@ button.link.danger { color: #d64545; }
   .form { grid-template-columns: 1fr 1fr; }
   .top { align-items: flex-start; }
 }
+.form .add-animal { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px dashed #e1e4e8; font-size: 13px; color: #4b5260; flex-wrap: wrap; }
+.form .add-animal input { flex: 1; min-width: 140px; border: 1px solid #d7dbe1; border-radius: 8px; padding: 8px 10px; }

@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 /** 자치구 목록 — 검색, 정렬, 행 클릭으로 선택 */
 export default function DistrictTable({ districts, selected, onSelect }) {
   const [q, setQ] = useState('');
-  const [sort, setSort] = useState({ key: 'total', dir: -1 });
+  const [sort, setSort] = useState({ key: 'name', dir: 1 }) // 기본: 자치구 가나다순;
   const animals = Object.keys(districts[0]?.animals || {});
 
   const rows = useMemo(() => {
@@ -14,7 +14,7 @@ export default function DistrictTable({ districts, selected, onSelect }) {
   }, [districts, q, sort]);
 
   const th = (key, label) => (
-    <th key={key} className="sortable" onClick={() => setSort((s) => ({ key, dir: s.key === key ? -s.dir : -1 }))}>
+    <th key={key} className="sortable" onClick={() => setSort((s) => ({ key, dir: s.key === key ? -s.dir : key === 'name' ? 1 : -1 }))}>
       {label}{sort.key === key ? (sort.dir < 0 ? ' ▼' : ' ▲') : ''}
     </th>
   );

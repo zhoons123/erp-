@@ -4,8 +4,19 @@ import { OUTCOMES } from '../api.js';
 const blank = (district, animal) => ({ district: district || '', animal: animal || '', outcome: OUTCOMES[0].label, qty: 1, memo: '' });
 
 /** 동물 추가 / 기록 수정 폼 */
-export default function RecordForm({ districtNames, animals, defaultDistrict, editing, saving, onSubmit, onCancel }) {
+export default function RecordForm({ districtNames, animals, defaultDistrict, editing, saving, onSubmit, onCancel, onAddAnimal }) {
   const [form, setForm] = useState(blank(defaultDistrict, animals[0]));
+  const [newAnimal, setNewAnimal] = useState('');
+
+  const addAnimal = () => {
+    const name = newAnimal.trim();
+    if (!name || saving) return;
+    onAddAnimal(name).then((ok) => {
+      if (!ok) return;
+      setNewAnimal('');
+      setForm((f) => ({ ...f, animal: name })); // 방금 추가한 동물을 바로 선택
+    });
+  };
 
   const animalsKey = animals.join('|');
   useEffect(() => {
@@ -48,6 +59,13 @@ export default function RecordForm({ districtNames, animals, defaultDistrict, ed
         <label className="wide">메모
           <input value={form.memo} onChange={set('memo')} placeholder="선택 입력" />
         </label>
+        <div className="wide add-animal">
+          <span>목록에 없는 동물</span>
+          <input value={newAnimal} maxLength={10} placeholder="새 동물 이름 (예: 햄스터)"
+            onChange={(e) => setNewAnimal(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addAnimal(); } }} />
+          <button type="button" className="ghost" disabled={!newAnimal.trim() || saving} onClick={addAnimal}>동물 종류 추가</button>
+        </div>
         <div className="actions">
           {editing && <button type="button" className="ghost" onClick={onCancel}>취소</button>}
           <button type="submit" disabled={!valid || saving}>{saving ? '저장 중…' : editing ? '수정 저장' : '추가'}</button>

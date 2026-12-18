@@ -81,7 +81,7 @@ function summarize(baseRows, records) {
     const o = OUTCOMES.find((x) => x.label === r.outcome);
     if (o) add(r.district, r.animal, o.key, r.qty);
   });
-  const districts = [...map.values()];
+  const districts = [...map.values()].sort((a, b) => (a.district < b.district ? -1 : a.district > b.district ? 1 : 0)); // 가나다순
   const seoul = emptyDistrict('서울시 합계', animals);
   districts.forEach((d) => {
     seoul.total += d.total;
@@ -93,9 +93,10 @@ function summarize(baseRows, records) {
 }
 
 const demo = {
+  base: DEMO_BASE_ROWS.map((r) => r.slice()),
   records: [],
   get() {
-    const { animals, districts, seoul } = summarize(DEMO_BASE_ROWS, this.records);
+    const { animals, districts, seoul } = summarize(this.base, this.records);
     return Promise.resolve({
       ok: true,
       meta: { animals, outcomes: OUTCOMES, districtNames: districts.map((d) => d.district) },
@@ -109,6 +110,11 @@ const demo = {
       this.records.push({ ...rest(b), id: Math.random().toString(36).slice(2, 10), createdAt: new Date().toISOString(), qty: Number(b.qty) });
     } else if (b.action === 'update') {
       this.records = this.records.map((r) => (r.id === b.id ? { ...r, ...rest(b), qty: Number(b.qty) } : r));
+    } else if (b.action === 'addAnimal') {
+      const name = String(b.name || '').trim();
+      if (!name) return Promise.reject(new Error('동물 이름을 입력해 주세요'));
+      if (this.base.some((r) => r[1] === name)) return Promise.reject(new Error('이미 있는 동물이에요: ' + name));
+      [...new Set(this.base.map((r) => r[0]))].forEach((d) => this.base.push([d, name, 0, 0, 0, 0]));
     } else if (b.action === 'delete') {
       this.records = this.records.filter((r) => r.id !== b.id);
     }

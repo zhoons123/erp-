@@ -136,7 +136,7 @@ function buildSummary(baseRows) {
   baseRows.forEach(r => {
     OUTCOMES.forEach((o, i) => add(String(r[0]).trim(), String(r[1]).trim(), o.key, Number(r[2 + i]) || 0));
   });
-  const districts = order.map(n => map[n]);
+  const districts = order.slice().sort(byKo_).map(n => map[n]); // 자치구 가나다순
   const seoul = emptyDistrict_('서울시 합계', animals);
   districts.forEach(d => {
     seoul.total += d.total;
@@ -221,6 +221,7 @@ function refreshStatusSheet() {
  */
 function doGet(e) {
   if (e && e.parameter && e.parameter.api) return json_(getData_());
+  sortBase_();          // 원본 시트를 자치구 가나다순으로 (이미 정렬돼 있으면 그대로)
   refreshStatusSheet(); // 현황 표 구조가 바뀌었으면 다시 만듦 (그대로면 바로 끝남)
   return HtmlService.createHtmlOutputFromFile('Dashboard')
     .setTitle('유기동물 보호 현황 미니 ERP')
@@ -294,7 +295,8 @@ function handlePost_(body) {
       applyToBase_([{ rec: old, sign: -1 }]);
       log.deleteRow(row);
     } else {
-      throw new Error('알 수 없는 action: ' + body.action);
+      if (body.action !== 'addAnimal') throw new Error('알 수 없는 action: ' + body.action);
+      addAnimal_(body.name);
     }
 
     refreshStatusSheet();
@@ -375,6 +377,41 @@ function findRow_(sheet, id) {
   for (let i = 0; i < ids.length; i++) if (String(ids[i][0]) === String(id)) return i + 2;
   throw new Error('기록을 찾을 수 없음: ' + id);
 }
+
+/* ───────────────────────── 동물 종류 추가 · 정렬 ───────────────────────── */
+
+/** 새 동물 종류: 모든 자치구에 0으로 된 줄을 원본에 추가 */
+function addAnimal_(rawName) {
+  const name = String(rawName || '').trim();
+  if (!name) throw new Error('동물 이름을 입력해 주세요');
+  if (name.length > 10) throw new Error('동물 이름은 10자 이하로 입력해 주세요');
+  if (/[=+\-@'"]/.test(name.charAt(0)) || /[,|]/.test(name)) throw new Error('동물 이름에 쓸 수 없는 문자가 있어요');
+  const base = SpreadsheetApp.getActive().getSheetByName(SHEET_BASE);
+  const rows = dataRows_(base);
+  if (animalsOf_(rows).indexOf(name) >= 0) throw new Error('이미 있는 동물이에요: ' + name);
+  const districts = [];
+  rows.forEach(r => { const d = String(r[0]).trim(); if (d && districts.indexOf(d) < 0) districts.push(d); });
+  const add = districts.sort(byKo_).map(d => [d, name].concat(OUTCOMES.map(() => 0)));
+  base.getRange(base.getLastRow() + 1, 1, add.length, BASE_HEADER.length).setValues(add);
+  sortBase_();
+}
+
+/** 원본 시트 행을 자치구 가나다순으로 정렬 (같은 자치구 안의 동물 순서는 유지) */
+function sortBase_() {
+  const base = SpreadsheetApp.getActive().getSheetByName(SHEET_BASE);
+  const rows = dataRows_(base);
+  if (rows.length < 2) return;
+  const animals = animalsOf_(rows);
+  const sorted = rows.map((r, i) => ({ r: r, i: i })).sort((a, b) =>
+    byKo_(String(a.r[0]).trim(), String(b.r[0]).trim()) ||
+    animals.indexOf(String(a.r[1]).trim()) - animals.indexOf(String(b.r[1]).trim()) || a.i - b.i
+  ).map(x => x.r);
+  if (sorted.every((r, i) => r === rows[i])) return; // 이미 정렬됨
+  base.getRange(2, 1, sorted.length, sorted[0].length).setValues(sorted);
+}
+
+/** 한글 가나다순 비교 (유니코드 한글 음절 순서 = 가나다순) */
+function byKo_(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
 
 function dataRows_(sheet) {
   if (!sheet || sheet.getLastRow() < 2) return [];
