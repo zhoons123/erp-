@@ -3,11 +3,12 @@
  *
  * 시트 구성
  *  - 시트1          : 처음 붙여넣은 통계표 (건드리지 않음)
- *  - 원본           : 시트1을 정리한 기준 데이터 (2025 통계, 자치구 × 동물 × 처리결과)
- *  - 기록           : 새로 들어온 동물 기록 (화면에서 추가·수정·삭제)
- *  - 현황           : 원본 + 기록을 합친 현재 총계 (자동 계산, 시트에서 보기용)
+ *  - 원본           : 자치구 × 동물 × 처리결과 현재 숫자 (2025 통계에서 시작)
+ *  - 기록           : 화면에서 입력한 내역 (추가·수정·삭제 이력)
+ *  - 현황           : 원본을 자치구별 한 줄로 펼친 표 (자동 계산, 시트에서 보기용)
  *
- * 현재 총계 = 원본(2025 통계) + 기록에 쌓인 수량
+ * 화면에서 기록을 추가·수정·삭제하면 그 수량만큼 원본 숫자가 바로 늘거나 줄어든다.
+ * (기록 추가 → 원본 +수량, 기록 삭제 → 원본 −수량, 기록 수정 → 옛 값 빼고 새 값 더함)
  * 동물 종류는 원본 시트의 '동물' 열에서 자동으로 읽는다 → 원본에 행을 추가하면 새 동물이 생긴다.
  */
 
@@ -59,10 +60,10 @@ function resetBaseFromRaw() {
   base.setFrozenRows(1);
 }
 
-/** 시트에서 원본·기록 탭을 직접 고치면 현황 탭을 자동으로 다시 계산 (단순 트리거) */
+/** 시트에서 원본 탭을 직접 고치면 현황 탭을 자동으로 다시 계산 (단순 트리거) */
 function onEdit(e) {
   const name = e && e.range && e.range.getSheet().getName();
-  if (name === SHEET_BASE || name === SHEET_LOG) refreshStatusSheet();
+  if (name === SHEET_BASE) refreshStatusSheet();
 }
 
 /**
@@ -116,8 +117,8 @@ function animalsOf_(baseRows) {
   return list;
 }
 
-/** 원본 행 + 기록 행 → 자치구별 현재 총계 */
-function buildSummary(baseRows, logRows) {
+/** 원본 행 → 자치구별 현재 총계 */
+function buildSummary(baseRows) {
   const animals = animalsOf_(baseRows);
   const map = {};
   const order = [];
@@ -135,12 +136,6 @@ function buildSummary(baseRows, logRows) {
   baseRows.forEach(r => {
     OUTCOMES.forEach((o, i) => add(String(r[0]).trim(), String(r[1]).trim(), o.key, Number(r[2 + i]) || 0));
   });
-  logRows.forEach(r => {
-    const o = OUTCOMES.find(x => x.label === r[4]);
-    if (!o || animals.indexOf(r[3]) < 0 || !map[r[2]]) return;
-    add(r[2], r[3], o.key, Number(r[5]) || 0);
-  });
-
   const districts = order.map(n => map[n]);
   const seoul = emptyDistrict_('서울시 합계', animals);
   districts.forEach(d => {
@@ -160,10 +155,10 @@ function readAll_() {
   return { baseRows, logRows };
 }
 
-/** 현황 시트를 원본+기록 기준으로 다시 쓴다 (시트에서 바로 보기 위함) */
+/** 현황 시트를 원본 기준으로 다시 쓴다 (시트에서 바로 보기 위함) */
 function refreshStatusSheet() {
-  const { baseRows, logRows } = readAll_();
-  const { animals, districts, seoul } = buildSummary(baseRows, logRows);
+  const { baseRows } = readAll_();
+  const { animals, districts, seoul } = buildSummary(baseRows);
   const header = ['자치구', '합계'];
   animals.forEach(a => {
     header.push(a + ' 소계');
@@ -192,8 +187,9 @@ function refreshStatusSheet() {
 
 /** GET → 전체 현황 + 최근 기록 */
 function doGet() {
+  migrateLogIntoBase_();
   const { baseRows, logRows } = readAll_();
-  const summary = buildSummary(baseRows, logRows);
+  const summary = buildSummary(baseRows);
   const records = logRows.map(r => ({
     id: r[0],
     createdAt: r[1] instanceof Date ? r[1].toISOString() : String(r[1]),
@@ -220,6 +216,7 @@ function doGet() {
  *  { action: 'delete', id }
  */
 function doPost(e) {
+  migrateLogIntoBase_();
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
@@ -229,14 +226,20 @@ function doPost(e) {
 
     if (body.action === 'add') {
       const rec = validate_(body);
+      applyToBase_([{ rec: rec, sign: 1 }]);
       const id = Utilities.getUuid().slice(0, 8);
       log.appendRow([id, new Date(), rec.district, rec.animal, rec.outcome, rec.qty, rec.memo]);
     } else if (body.action === 'update') {
       const rec = validate_(body);
       const row = findRow_(log, body.id);
+      const old = logRowToRec_(log.getRange(row, 1, 1, LOG_HEADER.length).getValues()[0]);
+      applyToBase_([{ rec: old, sign: -1 }, { rec: rec, sign: 1 }]);
       log.getRange(row, 3, 1, 5).setValues([[rec.district, rec.animal, rec.outcome, rec.qty, rec.memo]]);
     } else if (body.action === 'delete') {
-      log.deleteRow(findRow_(log, body.id));
+      const row = findRow_(log, body.id);
+      const old = logRowToRec_(log.getRange(row, 1, 1, LOG_HEADER.length).getValues()[0]);
+      applyToBase_([{ rec: old, sign: -1 }]);
+      log.deleteRow(row);
     } else {
       throw new Error('알 수 없는 action: ' + body.action);
     }
@@ -248,6 +251,56 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/* ───────────────────────── 원본 숫자 반영 ───────────────────────── */
+
+/**
+ * 원본 시트의 (자치구, 동물, 처리결과) 칸에 수량을 더하거나 뺀다.
+ * changes: [{ rec: {district, animal, outcome, qty}, sign: 1 | -1 }]
+ * 모두 계산해 본 뒤 0 미만이 되는 칸이 없을 때만 한꺼번에 쓴다.
+ */
+function applyToBase_(changes) {
+  const base = SpreadsheetApp.getActive().getSheetByName(SHEET_BASE);
+  const rows = dataRows_(base);
+  const touched = {};
+  changes.forEach(c => {
+    const r = c.rec;
+    const i = rows.findIndex(x => String(x[0]).trim() === r.district && String(x[1]).trim() === r.animal);
+    const col = OUTCOME_LABELS.indexOf(r.outcome);
+    if (i < 0 || col < 0) throw new Error('원본에 없는 항목: ' + r.district + ' ' + r.animal + ' ' + r.outcome);
+    const next = (Number(rows[i][2 + col]) || 0) + c.sign * r.qty;
+    if (next < 0) throw new Error(r.district + ' ' + r.animal + ' ' + r.outcome + ' 숫자가 0보다 작아져요');
+    rows[i][2 + col] = next;
+    touched[i] = true;
+  });
+  Object.keys(touched).forEach(i => {
+    base.getRange(Number(i) + 2, 3, 1, OUTCOMES.length).setValues([rows[i].slice(2, 2 + OUTCOMES.length)]);
+  });
+}
+
+/**
+ * 한 번만 실행: 이 방식으로 바꾸기 전에 쌓인 기록을 원본 숫자에 더한다.
+ * (예전에는 원본 + 기록을 화면에서 합쳤기 때문에, 그 기록들을 원본에 옮겨 담아야 합계가 같다)
+ */
+function migrateLogIntoBase_() {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('LOG_IN_BASE') === '1') return;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    if (props.getProperty('LOG_IN_BASE') === '1') return;
+    const logRows = dataRows_(SpreadsheetApp.getActive().getSheetByName(SHEET_LOG));
+    if (logRows.length) applyToBase_(logRows.map(r => ({ rec: logRowToRec_(r), sign: 1 })));
+    props.setProperty('LOG_IN_BASE', '1');
+    refreshStatusSheet();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function logRowToRec_(r) {
+  return { district: String(r[2]).trim(), animal: String(r[3]).trim(), outcome: String(r[4]).trim(), qty: Number(r[5]) || 0 };
 }
 
 /* ───────────────────────── 도우미 ───────────────────────── */
