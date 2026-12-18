@@ -10,7 +10,7 @@ import RecordList from './components/RecordList.jsx';
 
 const SYNC_MS = 10000; // 시트를 직접 고친 내용도 10초 안에 화면에 반영
 
-export default function App() {
+export default function App({ onHome }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -107,6 +107,7 @@ export default function App() {
           </p>
         </div>
         <div className="top-actions">
+          {onHome && <button className="ghost" onClick={onHome}>← 첫 화면</button>}
           {selected && <button className="ghost" onClick={() => setSelected(null)}>서울 전체 보기</button>}
           <button className="ghost" onClick={() => load()} disabled={loading}>{loading ? '새로고침 중…' : '새로고침'}</button>
         </div>

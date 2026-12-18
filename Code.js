@@ -221,13 +221,58 @@ function refreshStatusSheet() {
  *  - ?api=1 을 붙이면       → 전체 현황 JSON (React가 호출)
  */
 function doGet(e) {
-  if (e && e.parameter && e.parameter.api) return json_(getData_());
+  const p = (e && e.parameter) || {};
+  if (p.resource) return json_(getResource_(p.resource, p.id));
+  if (p.api) return json_(getData_());
   sortBase_();          // 원본 시트를 자치구 가나다순으로 (이미 정렬돼 있으면 그대로)
   refreshStatusSheet(); // 현황 표 구조가 바뀌었으면 다시 만듦 (그대로면 바로 끝남)
   return HtmlService.createHtmlOutputFromFile('Dashboard')
     .setTitle('유기동물 보호 현황 미니 ERP')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
+
+/**
+ * 항목별 데이터 (첫 화면의 Resources)
+ *  ?resource=districts            자치구별 현황 (25개)      &id=강남구 → 한 자치구
+ *  ?resource=animals              동물 종류별 합계          &id=토끼   → 한 동물 (자치구별 숫자 포함)
+ *  ?resource=outcomes             처리결과별 합계 (4개)
+ *  ?resource=records              화면에서 추가한 기록       &id=기록ID → 기록 하나
+ *  ?resource=summary              서울시 전체 합계
+ */
+const RESOURCES = ['districts', 'animals', 'outcomes', 'records', 'summary'];
+
+function getResource_(name, id) {
+  if (RESOURCES.indexOf(name) < 0) return { ok: false, error: '없는 resource: ' + name + ' (가능: ' + RESOURCES.join(', ') + ')' };
+  const d = getData_();
+  const sumOutcome = (scope, key) => d.meta.animals.reduce((s, a) => s + scope.animals[a][key], 0);
+  let data;
+  if (name === 'districts') {
+    data = d.districts;
+  } else if (name === 'animals') {
+    data = d.meta.animals.map(a => {
+      const o = { name: a, total: d.seoul.animals[a].total, protected: d.meta.protectedAnimals.indexOf(a) >= 0 };
+      OUTCOMES.forEach(x => (o[x.key] = d.seoul.animals[a][x.key]));
+      if (id) o.byDistrict = d.districts.map(x => ({ district: x.district, total: x.animals[a].total }));
+      return o;
+    });
+  } else if (name === 'outcomes') {
+    data = OUTCOMES.map(o => ({ key: o.key, label: o.label, total: sumOutcome(d.seoul, o.key) }));
+  } else if (name === 'records') {
+    data = d.records;
+  } else {
+    data = d.seoul;
+  }
+  if (id && Array.isArray(data)) {
+    const k = String(id).trim();
+    const one = data.filter(x => x.district === k || x.name === k || x.key === k || String(x.id) === k)[0];
+    if (!one) return { ok: false, error: name + '에서 찾을 수 없음: ' + k };
+    return { ok: true, resource: name, id: k, updatedAt: d.updatedAt, data: one };
+  }
+  return { ok: true, resource: name, count: Array.isArray(data) ? data.length : undefined, updatedAt: d.updatedAt, data: data };
+}
+
+/* 웹앱 화면에서 google.script.run 으로 부르는 함수 */
+function apiResource(name, id) { return getResource_(name, id); }
 
 /** 전체 현황 + 최근 기록 */
 function getData_() {

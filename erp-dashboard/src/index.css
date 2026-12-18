@@ -86,3 +86,55 @@ button.link.danger { color: #d64545; }
 .chip { display: inline-flex; align-items: center; gap: 2px; background: #eef0f3; border-radius: 999px; padding: 3px 10px; font-size: 13px; color: #1f2430; }
 .chip-x { background: none; color: #8a919c; padding: 0 0 0 4px; font-size: 15px; line-height: 1; font-weight: 400; }
 .chip-x:hover { color: #d64545; }
+
+/* ───── 첫 화면 · 항목 화면 ───── */
+.home { max-width: 980px; margin: 0 auto; padding: 24px; }
+.hero { text-align: center; padding: 48px 12px 32px; }
+.hero-badge { display: inline-block; font-family: ui-monospace, Consolas, monospace; font-size: 13px; color: #2f5bd3; background: #e8effd; border-radius: 999px; padding: 4px 12px; margin-bottom: 16px; }
+.hero h1 { font-size: 40px; letter-spacing: -0.5px; margin-bottom: 12px; }
+.hero-sub { color: #4b5260; font-size: 17px; line-height: 1.6; margin: 0 auto 24px; max-width: 640px; }
+.hero-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.hero-actions button { padding: 11px 20px; font-size: 15px; }
+.hero-note { color: #a0661b; font-size: 13px; margin-top: 14px; }
+.home-section { margin: 40px 0; }
+.home-section h2 { font-size: 22px; margin-bottom: 6px; }
+.home-section > .muted { margin-bottom: 14px; }
+.code { background: #1f2430; color: #e6e9ef; border-radius: 10px; padding: 16px 18px; font-family: ui-monospace, Consolas, monospace; font-size: 13.5px; line-height: 1.6; overflow-x: auto; white-space: pre; margin: 0; }
+.code .c-fn { color: #82aaff; } .code .c-str { color: #c3e88d; }
+.code.output { background: #f7f8fa; color: #1f2430; border: 1px solid #e6e8ec; max-height: 360px; overflow: auto; margin-top: 12px; }
+.code.output.tall { max-height: 640px; }
+.run-row { display: flex; gap: 8px; margin-top: 12px; }
+.res-list { display: grid; gap: 10px; }
+.res-item { display: grid; grid-template-columns: 130px 130px 1fr auto; align-items: center; gap: 12px; text-align: left; background: #fff; color: #1f2430; border: 1px solid #e6e8ec; border-radius: 12px; padding: 14px 18px; font-weight: 400; }
+.res-item:hover { border-color: #2f5bd3; box-shadow: 0 2px 8px rgba(47, 91, 211, .08); }
+.res-path { font-family: ui-monospace, Consolas, monospace; color: #2f5bd3; font-weight: 600; }
+.res-title { font-weight: 600; }
+.res-desc { color: #6b7280; font-size: 14px; }
+.res-count { font-variant-numeric: tabular-nums; color: #4b5260; font-size: 14px; background: #f1f3f5; border-radius: 999px; padding: 3px 10px; }
+.routes { display: grid; gap: 6px; }
+.route { display: flex; align-items: center; gap: 10px; background: #fff; color: #1f2430; border: 1px solid #eef0f3; border-radius: 8px; padding: 9px 12px; text-align: left; font-weight: 400; flex-wrap: wrap; }
+.route:hover { background: #f7f9fc; }
+.route code { font-size: 13.5px; }
+.method { font-family: ui-monospace, Consolas, monospace; font-size: 12px; font-weight: 700; border-radius: 6px; padding: 2px 8px; }
+.method.get { background: #e3f4ec; color: #2f9e6b; } .method.post { background: #fdeee2; color: #c4661f; }
+.home-foot { color: #8a919c; font-size: 12.5px; border-top: 1px solid #e6e8ec; padding-top: 16px; margin-top: 48px; text-align: center; }
+.crumbs { display: flex; gap: 6px; align-items: center; font-size: 14px; color: #6b7280; margin-bottom: 12px; }
+.crumbs button.link { padding: 0; }
+.crumbs button.link:disabled { color: #6b7280; opacity: 1; }
+.res-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.res-head h1 code { font-size: 26px; }
+.endpoint { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid #e6e8ec; border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; font-size: 13px; flex-wrap: wrap; }
+.endpoint code { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.endpoint a { color: #2f5bd3; text-decoration: none; white-space: nowrap; }
+.grid.clickable tbody tr { cursor: pointer; }
+.grid.kv th { width: 120px; background: #fafbfc; position: static; }
+.bar-cell { width: 40%; }
+.bar { display: block; height: 10px; border-radius: 5px; }
+.bar.returned { background: #3b6fd8; } .bar.adopted { background: #2f9e6b; } .bar.died { background: #d64545; } .bar.held { background: #9aa3ad; }
+.other-res { margin-top: 20px; font-size: 14px; color: #6b7280; display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+.home .card { margin-bottom: 16px; }
+@media (max-width: 640px) {
+  .hero h1 { font-size: 30px; }
+  .res-item { grid-template-columns: 1fr auto; }
+  .res-desc { grid-column: 1 / -1; }
+}
