@@ -155,26 +155,55 @@ function readAll_() {
   return { baseRows, logRows };
 }
 
-/** 현황 시트를 원본 기준으로 다시 쓴다 (시트에서 바로 보기 위함) */
+/**
+ * 현황 시트를 원본을 가리키는 수식(SUMIFS)으로 만든다.
+ * 수식이라서 원본 숫자가 어떤 방법으로 바뀌든(웹 입력·시트 직접 수정) 현황이 바로 따라 바뀐다.
+ * 자치구·동물 목록이 그대로면 다시 쓰지 않는다.
+ */
 function refreshStatusSheet() {
   const { baseRows } = readAll_();
-  const { animals, districts, seoul } = buildSummary(baseRows);
+  const { animals, districts } = buildSummary(baseRows);
   const header = ['자치구', '합계'];
   animals.forEach(a => {
     header.push(a + ' 소계');
     OUTCOME_LABELS.forEach(l => header.push(a + ' ' + l));
   });
-  const toRow = d => {
-    const row = [d.district, d.total];
-    animals.forEach(a => {
-      row.push(d.animals[a].total);
-      OUTCOMES.forEach(o => row.push(d.animals[a][o.key]));
-    });
-    return row;
-  };
-  const values = [header, toRow(seoul)].concat(districts.map(toRow));
+  const names = districts.map(d => d.district);
 
   const sh = getOrCreate_(SpreadsheetApp.getActive(), SHEET_STATUS);
+  if (sh.getLastRow() === names.length + 2 && sh.getLastColumn() === header.length) {
+    const curHeader = sh.getRange(1, 1, 1, header.length).getValues()[0].join('|');
+    const curNames = sh.getRange(3, 1, names.length, 1).getValues().map(r => r[0]).join('|');
+    const isFormula = String(sh.getRange(2, 2).getFormula()).charAt(0) === '=';
+    if (isFormula && curHeader === header.join('|') && curNames === names.join('|')) return;
+  }
+
+  const baseCol = ['C', 'D', 'E', 'F']; // 원본 시트의 처리결과 열
+  const rowFormulas = (r) => {
+    const row = [names[r - 3]];
+    const subCells = [];
+    let col = 3;
+    animals.forEach(a => {
+      const sub = colLetter_(col);
+      subCells.push(sub + r);
+      row.push('=SUM(' + colLetter_(col + 1) + r + ':' + colLetter_(col + OUTCOMES.length) + r + ')');
+      baseCol.forEach(bc => {
+        row.push("=SUMIFS('" + SHEET_BASE + "'!$" + bc + ":$" + bc + ",'" + SHEET_BASE + "'!$A:$A,$A" + r +
+          ",'" + SHEET_BASE + "'!$B:$B,\"" + a + '")');
+      });
+      col += 1 + OUTCOMES.length;
+    });
+    row.splice(1, 0, '=' + subCells.join('+'));
+    return row;
+  };
+  const last = names.length + 2;
+  const seoulRow = ['서울시 합계'].concat(header.slice(1).map((_, i) => {
+    const c = colLetter_(i + 2);
+    return '=SUM(' + c + '3:' + c + last + ')';
+  }));
+  const values = [header, seoulRow];
+  for (let r = 3; r <= last; r++) values.push(rowFormulas(r));
+
   sh.clear();
   sh.getRange(1, 1, values.length, header.length).setValues(values);
   sh.getRange(1, 1, 1, header.length).setFontWeight('bold');
@@ -183,10 +212,23 @@ function refreshStatusSheet() {
   sh.setFrozenColumns(1);
 }
 
-/* ───────────────────────── 3. 웹앱 (React가 호출) ───────────────────────── */
+/* ───────────────────────── 3. 웹앱 ───────────────────────── */
 
-/** GET → 전체 현황 + 최근 기록 */
-function doGet() {
+/**
+ * GET
+ *  - 웹앱 주소 그대로 열면  → 대시보드 화면 (Dashboard.html = React 빌드 결과)
+ *  - ?api=1 을 붙이면       → 전체 현황 JSON (React가 호출)
+ */
+function doGet(e) {
+  if (e && e.parameter && e.parameter.api) return json_(getData_());
+  refreshStatusSheet(); // 현황 표 구조가 바뀌었으면 다시 만듦 (그대로면 바로 끝남)
+  return HtmlService.createHtmlOutputFromFile('Dashboard')
+    .setTitle('유기동물 보호 현황 미니 ERP')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+/** 전체 현황 + 최근 기록 */
+function getData_() {
   migrateLogIntoBase_();
   const { baseRows, logRows } = readAll_();
   const summary = buildSummary(baseRows);
@@ -200,13 +242,14 @@ function doGet() {
     memo: r[6] || '',
   })).reverse();
 
-  return json_({
+  return {
     ok: true,
+    updatedAt: new Date().toISOString(),
     meta: { animals: summary.animals, outcomes: OUTCOMES, districtNames: summary.districts.map(d => d.district) },
     seoul: summary.seoul,
     districts: summary.districts,
     records: records,
-  });
+  };
 }
 
 /**
@@ -216,11 +259,21 @@ function doGet() {
  *  { action: 'delete', id }
  */
 function doPost(e) {
+  let body;
+  try { body = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: '요청 형식 오류' }); }
+  return json_(handlePost_(body));
+}
+
+/* 웹앱 화면(Dashboard.html)에서 google.script.run 으로 부르는 함수 */
+function apiGet() { return getData_(); }
+function apiPost(body) { return handlePost_(body); }
+
+/** 추가·수정·삭제를 처리하고 최신 데이터를 돌려준다 (doPost·apiPost 공용) */
+function handlePost_(body) {
   migrateLogIntoBase_();
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    const body = JSON.parse(e.postData.contents);
     const ss = SpreadsheetApp.getActive();
     const log = ss.getSheetByName(SHEET_LOG);
 
@@ -245,9 +298,9 @@ function doPost(e) {
     }
 
     refreshStatusSheet();
-    return doGet(); // 바뀐 최신 데이터를 바로 돌려줌
+    return getData_(); // 바뀐 최신 데이터를 바로 돌려줌
   } catch (err) {
-    return json_({ ok: false, error: String(err.message || err) });
+    return { ok: false, error: String(err.message || err) };
   } finally {
     lock.releaseLock();
   }
@@ -326,6 +379,13 @@ function findRow_(sheet, id) {
 function dataRows_(sheet) {
   if (!sheet || sheet.getLastRow() < 2) return [];
   return sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues();
+}
+
+/** 1 → A, 27 → AA */
+function colLetter_(n) {
+  let s = '';
+  while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+  return s;
 }
 
 function getOrCreate_(ss, name) {

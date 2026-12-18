@@ -4,7 +4,8 @@
   "scripts": {
     "dev": "npm --prefix erp-dashboard run dev",
     "build": "npm --prefix erp-dashboard run build",
-    "push": "clasp push",
-    "deploy": "clasp push && clasp deploy -i AKfycbyv_ZUV593Z1Ba7-Y1olnDwok03LldS_xQojtOTnRtinlCjM8UkEDMw4ZLNqT4sETQ96Q"
+    "push": "npm run build:gas && clasp push",
+    "deploy": "npm run build:gas && clasp push && clasp deploy -i AKfycbyv_ZUV593Z1Ba7-Y1olnDwok03LldS_xQojtOTnRtinlCjM8UkEDMw4ZLNqT4sETQ96Q",
+    "build:gas": "npm --prefix erp-dashboard run build:gas"
   }
 }

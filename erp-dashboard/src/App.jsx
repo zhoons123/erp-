@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchData, postAction, IS_DEMO } from './api.js';
 import KpiCards from './components/KpiCards.jsx';
 import DistrictChart from './components/DistrictChart.jsx';
@@ -8,6 +8,8 @@ import DistrictTable from './components/DistrictTable.jsx';
 import RecordForm from './components/RecordForm.jsx';
 import RecordList from './components/RecordList.jsx';
 
+const SYNC_MS = 10000; // 시트를 직접 고친 내용도 10초 안에 화면에 반영
+
 export default function App() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -16,20 +18,40 @@ export default function App() {
   const [selected, setSelected] = useState(null); // null = 서울 전체
   const [editing, setEditing] = useState(null);
   const [toast, setToast] = useState('');
+  const [syncedAt, setSyncedAt] = useState(null);
+  const seq = useRef(0); // 늦게 도착한 옛 응답이 새 데이터를 덮지 않도록
+  const busy = useRef(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError('');
+  const apply = (d) => { setData(d); setSyncedAt(new Date()); };
+
+  // quiet=true: 자동 동기화 (로딩 표시·오류 배너 없이 조용히)
+  const load = useCallback(async (quiet = false) => {
+    const my = ++seq.current;
+    if (!quiet) { setLoading(true); setError(''); }
     try {
-      setData(await fetchData());
+      const d = await fetchData();
+      if (my === seq.current) apply(d);
     } catch (e) {
-      setError(e.message);
+      if (!quiet) setError(e.message);
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  // 자동 동기화: 주기적으로 + 탭으로 돌아왔을 때
+  useEffect(() => {
+    const tick = () => { if (!document.hidden && !busy.current) load(true); };
+    const timer = setInterval(tick, SYNC_MS);
+    window.addEventListener('focus', tick);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', tick);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [load]);
 
   useEffect(() => {
     if (!toast) return;
@@ -40,9 +62,12 @@ export default function App() {
   // 저장 → 서버가 돌려준 최신 데이터로 화면 갱신
   const send = async (body, message) => {
     setSaving(true);
+    busy.current = true;
+    const my = ++seq.current;
     setError('');
     try {
-      setData(await postAction(body));
+      const d = await postAction(body);
+      if (my === seq.current) apply(d);
       setToast(message);
       return true;
     } catch (e) {
@@ -50,6 +75,7 @@ export default function App() {
       return false;
     } finally {
       setSaving(false);
+      busy.current = false;
     }
   };
 
@@ -75,11 +101,14 @@ export default function App() {
       <header className="top">
         <div>
           <h1>유기동물 보호 현황 미니 ERP</h1>
-          <p className="muted">서울시 자치구별 유기동물 처리 현황 · 2025 통계 + 추가 기록</p>
+          <p className="muted">
+            서울시 자치구별 유기동물 처리 현황 · 구글 시트와 자동 동기화
+            {syncedAt && <span className="sync"> · 마지막 동기화 {syncedAt.toLocaleTimeString('ko-KR')}</span>}
+          </p>
         </div>
         <div className="top-actions">
           {selected && <button className="ghost" onClick={() => setSelected(null)}>서울 전체 보기</button>}
-          <button className="ghost" onClick={load} disabled={loading}>{loading ? '새로고침 중…' : '새로고침'}</button>
+          <button className="ghost" onClick={() => load()} disabled={loading}>{loading ? '새로고침 중…' : '새로고침'}</button>
         </div>
       </header>
 

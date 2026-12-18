@@ -7,9 +7,11 @@ const blank = (district, animal) => ({ district: district || '', animal: animal 
 export default function RecordForm({ districtNames, animals, defaultDistrict, editing, saving, onSubmit, onCancel }) {
   const [form, setForm] = useState(blank(defaultDistrict, animals[0]));
 
+  const animalsKey = animals.join('|');
   useEffect(() => {
     setForm(editing ? { ...editing } : (f) => ({ ...blank(defaultDistrict, animals[0]), animal: f.animal || animals[0], outcome: f.outcome }));
-  }, [editing, defaultDistrict, animals]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing, defaultDistrict, animalsKey]);
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const valid = form.district && form.animal && Number(form.qty) >= 1 && Number.isInteger(Number(form.qty));

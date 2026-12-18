@@ -73,3 +73,10 @@ button.link.danger { color: #d64545; }
   .kpis { grid-template-columns: repeat(3, 1fr); }
   .row.two { grid-template-columns: 1fr; }
 }
+.sync { color: #2f9e6b; }
+@media (max-width: 640px) {
+  .app { padding: 12px; }
+  .kpis { grid-template-columns: repeat(2, 1fr); }
+  .form { grid-template-columns: 1fr 1fr; }
+  .top { align-items: flex-start; }
+}

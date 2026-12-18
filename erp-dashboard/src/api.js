@@ -1,9 +1,20 @@
 // Apps Script 웹앱과 통신하는 곳.
 // .env 에 VITE_API_URL 이 없으면 브라우저 안에서만 도는 '샘플 모드'로 동작한다.
+// 같은 웹앱 주소가 화면(그냥 열기)과 데이터(?api=1)를 모두 제공한다.
 import { DEMO_BASE_ROWS } from './demoData.js';
 
 export const API_URL = import.meta.env.VITE_API_URL || '';
-export const IS_DEMO = !API_URL;
+// 웹앱 주소로 열린 화면(Apps Script 안)에서는 google.script.run 으로 서버 함수를 직접 부른다.
+const GAS = typeof window !== 'undefined' && window.google && window.google.script && window.google.script.run;
+export const IS_DEMO = !API_URL && !GAS;
+
+function callGas(fn, arg) {
+  return new Promise((resolve, reject) => {
+    GAS.withSuccessHandler((d) => (d && d.ok ? resolve(d) : reject(new Error((d && d.error) || '알 수 없는 오류'))))
+      .withFailureHandler((e) => reject(new Error(e && e.message ? e.message : String(e))))
+      [fn](arg);
+  });
+}
 
 export const OUTCOMES = [
   { key: 'returned', label: '인도(주인)' },
@@ -13,13 +24,15 @@ export const OUTCOMES = [
 ];
 
 export async function fetchData() {
+  if (GAS) return callGas('apiGet');
   if (IS_DEMO) return demo.get();
-  const res = await fetch(API_URL);
+  const res = await fetch(API_URL + (API_URL.includes('?') ? '&' : '?') + 'api=1', { cache: 'no-store' });
   return unwrap(res);
 }
 
 /** action: 'add' | 'update' | 'delete' */
 export async function postAction(body) {
+  if (GAS) return callGas('apiPost', body);
   if (IS_DEMO) return demo.post(body);
   // text/plain 으로 보내야 브라우저가 사전요청(CORS preflight)을 하지 않는다.
   const res = await fetch(API_URL, {
