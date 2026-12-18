@@ -1,0 +1,75 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  background: #f5f6f8;
+  color: #1f2430;
+}
+button, input, select { font: inherit; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 15px; margin: 0; }
+.muted { color: #6b7280; margin: 0; font-size: 13px; }
+.app { max-width: 1280px; margin: 0 auto; padding: 24px; }
+.top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+.top-actions { display: flex; gap: 8px; }
+
+button {
+  border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer;
+  background: #2f5bd3; color: #fff; font-weight: 600;
+}
+button:disabled { opacity: .5; cursor: default; }
+button.ghost { background: #fff; color: #1f2430; border: 1px solid #d7dbe1; }
+button.link { background: none; color: #2f5bd3; padding: 2px 6px; font-weight: 500; }
+button.link.danger { color: #d64545; }
+
+.banner { background: #fff7e0; border: 1px solid #f1d58a; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 14px; }
+.banner.error, .error-box { background: #fdecec; border-color: #f2b8b8; color: #a12b2b; }
+
+.kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 16px; }
+.kpi { background: #fff; border-radius: 12px; padding: 14px 16px; border: 1px solid #e6e8ec; }
+.kpi-label { font-size: 13px; color: #6b7280; }
+.kpi-value { font-size: 26px; font-weight: 700; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+.kpi-sub { font-size: 12px; color: #8a919c; }
+.kpi.warn .kpi-value { color: #d64545; }
+.kpi.good .kpi-value { color: #2f9e6b; }
+
+.row { display: grid; gap: 16px; margin-bottom: 16px; }
+.row.two { grid-template-columns: 3fr 2fr; }
+.card { background: #fff; border-radius: 12px; padding: 16px; border: 1px solid #e6e8ec; min-width: 0; }
+.card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; }
+.hint { font-size: 12px; color: #8a919c; margin: 4px 0 0; }
+
+.seg { display: inline-flex; background: #eef0f3; border-radius: 8px; padding: 2px; }
+.seg button { background: none; color: #4b5260; padding: 5px 10px; font-weight: 500; }
+.seg button.on { background: #fff; color: #1f2430; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+
+.grid { width: 100%; border-collapse: collapse; font-size: 14px; }
+.grid th, .grid td { padding: 8px 10px; border-bottom: 1px solid #eef0f3; text-align: left; white-space: nowrap; }
+.grid th { color: #6b7280; font-weight: 600; font-size: 13px; background: #fafbfc; position: sticky; top: 0; }
+.grid tfoot td { font-weight: 700; border-top: 2px solid #e1e4e8; }
+.grid .num { text-align: right; font-variant-numeric: tabular-nums; }
+.grid .strong { font-weight: 700; }
+.grid .empty { text-align: center; color: #8a919c; padding: 24px; }
+.grid .memo { max-width: 140px; overflow: hidden; text-overflow: ellipsis; color: #6b7280; }
+.grid tbody tr { cursor: default; }
+.grid tbody tr:hover { background: #f7f9fc; }
+.grid tr.sel { background: #e8effd; }
+.sortable { cursor: pointer; user-select: none; }
+.row-actions { text-align: right; }
+.scroll { max-height: 420px; overflow: auto; }
+.scroll.short { max-height: 420px; }
+.search { border: 1px solid #d7dbe1; border-radius: 8px; padding: 6px 10px; width: 160px; }
+
+.form { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #4b5260; }
+.form label.wide { grid-column: 1 / -1; }
+.form input, .form select { border: 1px solid #d7dbe1; border-radius: 8px; padding: 8px 10px; background: #fff; }
+.form .actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; }
+
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #1f2430; color: #fff; padding: 10px 18px; border-radius: 999px; font-size: 14px; }
+.center { padding: 80px; text-align: center; }
+
+@media (max-width: 1000px) {
+  .kpis { grid-template-columns: repeat(3, 1fr); }
+  .row.two { grid-template-columns: 1fr; }
+}

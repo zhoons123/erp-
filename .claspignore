@@ -1,0 +1,4 @@
+# clasp push 에는 Apps Script 파일만 올린다 (React 폴더·node_modules 제외)
+**/**
+!Code.js
+!appsscript.json

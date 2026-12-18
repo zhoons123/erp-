@@ -1,0 +1,56 @@
+import { useEffect, useState } from 'react';
+import { OUTCOMES } from '../api.js';
+
+const blank = (district, animal) => ({ district: district || '', animal: animal || '', outcome: OUTCOMES[0].label, qty: 1, memo: '' });
+
+/** 동물 추가 / 기록 수정 폼 */
+export default function RecordForm({ districtNames, animals, defaultDistrict, editing, saving, onSubmit, onCancel }) {
+  const [form, setForm] = useState(blank(defaultDistrict, animals[0]));
+
+  useEffect(() => {
+    setForm(editing ? { ...editing } : (f) => ({ ...blank(defaultDistrict, animals[0]), animal: f.animal || animals[0], outcome: f.outcome }));
+  }, [editing, defaultDistrict, animals]);
+
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const valid = form.district && form.animal && Number(form.qty) >= 1 && Number.isInteger(Number(form.qty));
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (!valid) return;
+    onSubmit({ ...form, qty: Number(form.qty) }).then((ok) => ok && !editing && setForm((f) => ({ ...f, qty: 1, memo: '' })));
+  };
+
+  return (
+    <section className="card">
+      <div className="card-head"><h2>{editing ? '기록 수정' : '동물 추가'}</h2></div>
+      <form className="form" onSubmit={submit}>
+        <label>자치구
+          <select value={form.district} onChange={set('district')} required>
+            <option value="" disabled>선택</option>
+            {districtNames.map((n) => <option key={n}>{n}</option>)}
+          </select>
+        </label>
+        <label>동물
+          <select value={form.animal} onChange={set('animal')}>
+            {animals.map((a) => <option key={a}>{a}</option>)}
+          </select>
+        </label>
+        <label>처리결과
+          <select value={form.outcome} onChange={set('outcome')}>
+            {OUTCOMES.map((o) => <option key={o.key}>{o.label}</option>)}
+          </select>
+        </label>
+        <label>수량
+          <input type="number" min="1" step="1" value={form.qty} onChange={set('qty')} />
+        </label>
+        <label className="wide">메모
+          <input value={form.memo} onChange={set('memo')} placeholder="선택 입력" />
+        </label>
+        <div className="actions">
+          {editing && <button type="button" className="ghost" onClick={onCancel}>취소</button>}
+          <button type="submit" disabled={!valid || saving}>{saving ? '저장 중…' : editing ? '수정 저장' : '추가'}</button>
+        </div>
+      </form>
+    </section>
+  );
+}

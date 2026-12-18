@@ -1,0 +1,109 @@
+// Apps Script 웹앱과 통신하는 곳.
+// .env 에 VITE_API_URL 이 없으면 브라우저 안에서만 도는 '샘플 모드'로 동작한다.
+import { DEMO_BASE_ROWS } from './demoData.js';
+
+export const API_URL = import.meta.env.VITE_API_URL || '';
+export const IS_DEMO = !API_URL;
+
+export const OUTCOMES = [
+  { key: 'returned', label: '인도(주인)' },
+  { key: 'adopted', label: '입양 기증' },
+  { key: 'died', label: '폐사안락사' },
+  { key: 'held', label: '계류 방사' },
+];
+
+export async function fetchData() {
+  if (IS_DEMO) return demo.get();
+  const res = await fetch(API_URL);
+  return unwrap(res);
+}
+
+/** action: 'add' | 'update' | 'delete' */
+export async function postAction(body) {
+  if (IS_DEMO) return demo.post(body);
+  // text/plain 으로 보내야 브라우저가 사전요청(CORS preflight)을 하지 않는다.
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(body),
+  });
+  return unwrap(res);
+}
+
+async function unwrap(res) {
+  if (!res.ok) throw new Error(`서버 응답 오류 (${res.status})`);
+  const data = await res.json();
+  if (!data.ok) throw new Error(data.error || '알 수 없는 오류');
+  return data;
+}
+
+/* ───────── 샘플 모드: Code.gs 의 buildSummary 와 같은 계산 ───────── */
+
+function emptyCounts() {
+  const o = { total: 0 };
+  OUTCOMES.forEach((x) => (o[x.key] = 0));
+  return o;
+}
+function emptyDistrict(name, animals) {
+  const d = { district: name, total: 0, animals: {} };
+  animals.forEach((a) => (d.animals[a] = emptyCounts()));
+  return d;
+}
+
+function summarize(baseRows, records) {
+  const animals = [...new Set(baseRows.map((r) => r[1]))];
+  const map = new Map();
+  const get = (n) => {
+    if (!map.has(n)) map.set(n, emptyDistrict(n, animals));
+    return map.get(n);
+  };
+  const add = (district, animal, key, qty) => {
+    const d = get(district);
+    d.animals[animal][key] += qty;
+    d.animals[animal].total += qty;
+    d.total += qty;
+  };
+  baseRows.forEach((r) => OUTCOMES.forEach((o, i) => add(r[0], r[1], o.key, r[2 + i])));
+  records.forEach((r) => {
+    const o = OUTCOMES.find((x) => x.label === r.outcome);
+    if (o) add(r.district, r.animal, o.key, r.qty);
+  });
+  const districts = [...map.values()];
+  const seoul = emptyDistrict('서울시 합계', animals);
+  districts.forEach((d) => {
+    seoul.total += d.total;
+    animals.forEach((a) =>
+      Object.keys(seoul.animals[a]).forEach((k) => (seoul.animals[a][k] += d.animals[a][k])),
+    );
+  });
+  return { animals, districts, seoul };
+}
+
+const demo = {
+  records: [],
+  get() {
+    const { animals, districts, seoul } = summarize(DEMO_BASE_ROWS, this.records);
+    return Promise.resolve({
+      ok: true,
+      meta: { animals, outcomes: OUTCOMES, districtNames: districts.map((d) => d.district) },
+      seoul,
+      districts,
+      records: [...this.records].reverse(),
+    });
+  },
+  post(b) {
+    if (b.action === 'add') {
+      this.records.push({ ...rest(b), id: Math.random().toString(36).slice(2, 10), createdAt: new Date().toISOString(), qty: Number(b.qty) });
+    } else if (b.action === 'update') {
+      this.records = this.records.map((r) => (r.id === b.id ? { ...r, ...rest(b), qty: Number(b.qty) } : r));
+    } else if (b.action === 'delete') {
+      this.records = this.records.filter((r) => r.id !== b.id);
+    }
+    return this.get();
+  },
+};
+
+function rest(b) {
+  const { action, ...rec } = b; // eslint-disable-line no-unused-vars
+  return rec;
+}

@@ -1,0 +1,10 @@
+{
+  "name": "erp",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix erp-dashboard run dev",
+    "build": "npm --prefix erp-dashboard run build",
+    "push": "clasp push",
+    "deploy": "clasp push && clasp deploy -i AKfycbyv_ZUV593Z1Ba7-Y1olnDwok03LldS_xQojtOTnRtinlCjM8UkEDMw4ZLNqT4sETQ96Q"
+  }
+}
