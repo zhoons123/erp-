@@ -283,6 +283,7 @@ function handlePost_(body) {
   try {
     const ss = SpreadsheetApp.getActive();
     const log = ss.getSheetByName(SHEET_LOG);
+    let reduced = null; // 숫자가 줄어든 동물 (0이 되면 자동 삭제 대상)
 
     if (body.action === 'add') {
       const rec = validate_(body);
@@ -294,11 +295,13 @@ function handlePost_(body) {
       const row = findRow_(log, body.id);
       const old = logRowToRec_(log.getRange(row, 1, 1, LOG_HEADER.length).getValues()[0]);
       applyToBase_([{ rec: old, sign: -1 }, { rec: rec, sign: 1 }]);
+      reduced = old.animal;
       log.getRange(row, 3, 1, 5).setValues([[rec.district, rec.animal, rec.outcome, rec.qty, rec.memo]]);
     } else if (body.action === 'delete') {
       const row = findRow_(log, body.id);
       const old = logRowToRec_(log.getRange(row, 1, 1, LOG_HEADER.length).getValues()[0]);
       applyToBase_([{ rec: old, sign: -1 }]);
+      reduced = old.animal;
       log.deleteRow(row);
     } else {
       if (body.action === 'addAnimal') addAnimal_(body.name);
@@ -306,8 +309,12 @@ function handlePost_(body) {
       else throw new Error('알 수 없는 action: ' + body.action);
     }
 
+    const autoDeleted = reduced && autoDeleteIfEmpty_(reduced) ? reduced : null;
+
     refreshStatusSheet();
-    return getData_(); // 바뀐 최신 데이터를 바로 돌려줌
+    const data = getData_(); // 바뀐 최신 데이터를 바로 돌려줌
+    if (autoDeleted) data.autoDeleted = autoDeleted;
+    return data;
   } catch (err) {
     return { ok: false, error: String(err.message || err) };
   } finally {
@@ -436,6 +443,23 @@ function deleteAnimal_(rawName) {
   // 2) 원본·기록에서 그 줄들만 빼고 다시 쓰기
   rewriteRows_(base, baseRows, baseRows.filter(r => !isIt(r)));
   rewriteRows_(log, logRows, logRows.filter(r => !isItLog(r)));
+}
+
+/**
+ * 기록을 지우거나 고쳐서 어떤 동물의 서울 전체 숫자가 0이 되면 그 동물 종류를 자동 삭제.
+ * 새로 추가해 아직 0인 동물은 숫자가 줄어든 적이 없으니 지우지 않는다.
+ * 기본 통계 동물(개·고양이·기타)과 마지막 남은 동물은 지우지 않는다.
+ */
+function autoDeleteIfEmpty_(name) {
+  if (RAW_ANIMALS.indexOf(name) >= 0) return false;
+  const rows = dataRows_(SpreadsheetApp.getActive().getSheetByName(SHEET_BASE));
+  const animals = animalsOf_(rows);
+  if (animals.indexOf(name) < 0 || animals.length <= 1) return false;
+  const total = rows.filter(r => String(r[1]).trim() === name)
+    .reduce((s, r) => s + OUTCOMES.reduce((t, o, i) => t + (Number(r[2 + i]) || 0), 0), 0);
+  if (total !== 0) return false;
+  deleteAnimal_(name);
+  return true;
 }
 
 /** 시트의 데이터 줄(2행부터)을 kept 로 바꿔 쓴다 */

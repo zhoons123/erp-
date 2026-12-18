@@ -106,6 +106,7 @@ const demo = {
     });
   },
   post(b) {
+    const reduced = b.action === 'delete' || b.action === 'update' ? (this.records.find((r) => r.id === b.id) || {}).animal : null;
     if (b.action === 'add') {
       this.records.push({ ...rest(b), id: Math.random().toString(36).slice(2, 10), createdAt: new Date().toISOString(), qty: Number(b.qty) });
     } else if (b.action === 'update') {
@@ -121,6 +122,15 @@ const demo = {
       this.records = this.records.filter((r) => r.animal !== b.name);
     } else if (b.action === 'delete') {
       this.records = this.records.filter((r) => r.id !== b.id);
+    }
+    // 숫자가 줄어 0이 된 동물은 자동 삭제 (Code.js 의 autoDeleteIfEmpty_ 와 같은 규칙)
+    if (reduced && !['개', '고양이', '기타'].includes(reduced)) {
+      const { seoul, animals } = summarize(this.base, this.records);
+      if (animals.length > 1 && seoul.animals[reduced] && seoul.animals[reduced].total === 0) {
+        this.base = this.base.filter((r) => r[1] !== reduced);
+        this.records = this.records.filter((r) => r.animal !== reduced);
+        return this.get().then((d) => ({ ...d, autoDeleted: reduced }));
+      }
     }
     return this.get();
   },

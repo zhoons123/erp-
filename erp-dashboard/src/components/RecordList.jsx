@@ -1,5 +1,5 @@
 /** 추가한 기록 목록 — 수정 / 삭제 */
-export default function RecordList({ records, filterDistrict, saving, onEdit, onDelete }) {
+export default function RecordList({ records, filterDistrict, saving, onEdit, onDelete, emptiesAnimal = () => false }) {
   const list = filterDistrict ? records.filter((r) => r.district === filterDistrict) : records;
   return (
     <section className="card">
@@ -24,7 +24,10 @@ export default function RecordList({ records, filterDistrict, saving, onEdit, on
                 <td className="row-actions">
                   <button className="link" disabled={saving} onClick={() => onEdit(r)}>수정</button>
                   <button className="link danger" disabled={saving}
-                    onClick={() => confirm(`${r.district} ${r.animal} ${r.outcome} ${r.qty}마리 기록을 삭제할까요?`) && onDelete(r)}>삭제</button>
+                    onClick={() => confirm(
+                      `${r.district} ${r.animal} ${r.outcome} ${r.qty}마리 기록을 삭제할까요?` +
+                      (emptiesAnimal(r) ? `\n\n삭제하면 '${r.animal}' 숫자가 0이 되어 '${r.animal}' 종류도 자동으로 삭제돼요.` : ''),
+                    ) && onDelete(r)}>삭제</button>
                 </td>
               </tr>
             ))}

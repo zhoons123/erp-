@@ -68,7 +68,7 @@ export default function App() {
     try {
       const d = await postAction(body);
       if (my === seq.current) apply(d);
-      setToast(message);
+      setToast(d.autoDeleted ? `${message} · '${d.autoDeleted}' 숫자가 0이 되어 종류도 삭제했어요` : message);
       return true;
     } catch (e) {
       setError(e.message);
@@ -158,6 +158,10 @@ export default function App() {
           saving={saving}
           onEdit={(r) => { setEditing(r); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
           onDelete={(r) => send({ action: 'delete', id: r.id }, '기록을 삭제했어요')}
+          emptiesAnimal={(r) =>
+            !(data.meta.protectedAnimals || []).includes(r.animal) &&
+            data.meta.animals.length > 1 &&
+            (data.seoul.animals[r.animal]?.total || 0) - r.qty === 0}
         />
       </div>
 
